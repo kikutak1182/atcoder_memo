@@ -1,8 +1,11 @@
 https://zenn.dev/fjnkt98/articles/3c0c21778b6101
 
 
+
+
+# 木のlcaをダブリングを使って求める
 # N: 頂点数
-N = ...
+N = ii()
 
 # - construct
 # prv[u] = v: 頂点uの一つ上の祖先頂点v
