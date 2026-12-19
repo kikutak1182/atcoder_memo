@@ -1,0 +1,11 @@
+in := array of length N
+out := array of length N
+tour := empty list
+
+procedure dfs(v):
+    in[v] := length(tour)
+    append v to tour
+    for each child w of v:
+        dfs(w)
+    out[v] := length(tour)
+    append v to tour
