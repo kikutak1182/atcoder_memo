@@ -2,33 +2,33 @@
 配列を右から順に見ていき、これまでに見た要素をBITに追加していく。
 各ステップで自分より小さい要素が右側にいくつあるのかをBITで求めて、転倒数をカウントできる
 """
-class BIT:
-    def __init__(self, N):
-        self.N = N
-        self.bits = [0] * (self.N + 1)
-        
-    def update(self, i, x):
-        while i <= self.N:
-            self.bits[i] += x
+def inversion_count(A):
+    # 座標圧縮（1-indexed）
+    rank = {x: i for i, x in enumerate(sorted(set(A)), 1)}
+    N = len(rank)
+    bit = [0] * (N + 1)
+
+    def update(i, x):
+        while i <= N:
+            bit[i] += x
             i += i & -i
-    
-    def total(self, i):
+
+    def total(i):
         res = 0
-        
         while i > 0:
-            res += self.bits[i]
+            res += bit[i]
             i -= i & -i
-            
         return res
 
-N = int(input())
-A = list(map(int, input().split()))
-bits = BIT(N)
+    count = 0
+    for a in reversed(A):
+        i = rank[a]
+        count += total(i - 1)
+        update(i, 1)
 
-count = 0
+    return count
 
-for i in range(N-1, -1, -1):
-    count += bits.total(A[i] - 1)
-    bits.update(A[i], 1)
-    
-print(count)
+
+# print(inversion_count([3, 1, 2, 0]))    # 5
+# print(inversion_count([0, -3, -1, 0]))  # 2
+# print(inversion_count([2, 2, 1, 1]))    # 4

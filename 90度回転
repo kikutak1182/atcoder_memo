@@ -25,6 +25,7 @@ def rotate_ring(A, B, i, n):
     結果を B に書き込む。
     A, B は NxN の2次元配列
     """
+    N = len(A)
     d = n % 4  # 0〜3 に正規化
     if d == 0:    # 0回転のときは A→B にコピーするだけでOK
         for x in range(i, N - i):
@@ -64,20 +65,7 @@ def rotate_with_layer_rotations(A, layer_rot):
     B = [row[:] for row in A]
 
     for i in range(N // 2):
-        k = layer_rot[i] % 4
-        if k == 0:
-            continue
+        rotate_ring(A, B, i, layer_rot[i])
 
-        for _ in range(k):
-            # A -> B に1回分の回転を書き込む
-            for x in range(i, N - i):
-                B[x][N - 1 - i]     = A[i][x]           # 上辺 -> 右辺
-                B[N - 1 - i][N - 1 - x] = A[x][N - 1 - i]   # 右辺 -> 下辺
-                B[N - 1 - x][i]             = A[N - 1 - i][N - 1 - x]   # 下辺 -> 左辺
-                B[i][x]     = A[N - 1 - x][i]           # 左辺 -> 上辺
-
-            # 次の回転のために A <-> B を入れ替える
-            A, B = B, A
-
-    return A
+    return B
 

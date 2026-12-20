@@ -302,7 +302,6 @@ class PairSet:
                     data.add((r, R))
                     self.sum -= removed
                     return removed
-                idx -= 1
 
         # remove intervals whose start < r
         while idx < len(data):

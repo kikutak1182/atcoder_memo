@@ -131,5 +131,5 @@ class mcf_graph:
             if prev_cost == d:
                 result.pop()
             result.append((flow, cost))
-            prev_cost = cost
+            prev_cost = d
         return result

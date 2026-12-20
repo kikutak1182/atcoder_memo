@@ -93,17 +93,9 @@ def floor_sum(n: int, m: int, a: int, b: int) -> int:
     if m <= 0:raise ValueError("m must be positive")
     if n == 0:return 0
 
-    ans = 0
-    if a >= m:
-        ans += (n - 1) * n * (a // m) // 2
-        a %= m
-    if a < 0:# normalize negative a
-        a %= m
-    if b >= m:
-        ans += n * (b // m)
-        b %= m
-    if b < 0:
-        b %= m
+    qa, a = divmod(a, m)
+    qb, b = divmod(b, m)
+    ans = qa * n * (n - 1) // 2 + qb * n
     y_max = (a * n + b) // m
     x_max = y_max * m - b
     if y_max == 0:
@@ -114,7 +106,7 @@ def floor_sum(n: int, m: int, a: int, b: int) -> int:
 
 def floor_sum_Ni(n: int):
     """
-    Computes sum_{1<=i<n} floor(N / i).
+    Computes sum_{1<=i<=n} floor(N / i).
     Constraints: n >= 0, m >= 1
     https://shobon2019.hatenablog.com/entry/2022/09/04/032621
     """
@@ -123,7 +115,7 @@ def floor_sum_Ni(n: int):
     while i>0:
         v = n // i
         j = n // (v+1)
-        cnt += v * (i-j)
+        ans += v * (i-j)
         i = j
-    return cnt
+    return ans
     

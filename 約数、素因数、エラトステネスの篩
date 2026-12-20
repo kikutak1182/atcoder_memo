@@ -39,11 +39,13 @@ def segment_sieve(a, b):
              while j * j < b:
                  is_prime_small[j] = False    # [2,√b)の篩
                  j += i
-             j = (a + i - 1) // i * i
+             j = max(i * i, (a + i - 1) // i * i)
              while j < b:
                  is_prime[j - a] = False    # [a,b)の篩
                  j += i
          i += 1
+     for x in range(a, min(b, 2)):
+        is_prime[x - a] = False
 
 
 # 素数判定 O(√N)

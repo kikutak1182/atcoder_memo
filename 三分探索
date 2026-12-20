@@ -1,28 +1,40 @@
-# 三分探索用のテンプレート作成
 
-# 関数計算用
+"""
+- 関数が狭義単峰性を持つ場合に適用できる（同じ値が並ぶと無理）
+- 最大値を求める場合は比較演算子を反転し、整数探索のminをmaxに変更
+- 最小値をとるxは、整数探索ではmin(range(left, right + 1), key=func)、実数探索では (left + right) / 2
+"""
+
 def func(x):
     return #ここに問題の関数を入力
 
-left, right = # 定義域を入力(leftに小さい値を入力)
-limit = 10**(-8)# 誤差の許容範囲を入力(求める値が整数値しか取らないときは2)
 
-# 求める値の定義域が許容範囲内になるまで繰り返す
-while abs(left - right)>limit:
-	
-    # 真ん中の値を計算
-    mi1 = (2*left + right)//3
-    mi2 = (left+2*right)//3
-    
-    # 狭める方向を判定(条件式の不等号は適宜変更)
-    if func(mi1) > func(mi2):
-        left = mi1
-    else:
-        right = mi2
+# 実数三分探索
+def ternary_search_float(func, left, right, eps=1e-8):
+    while right - left > eps:
+        mi1 = (2 * left + right) / 3
+        mi2 = (left + 2 * right) / 3
 
-# 答えとなる値を出力(候補が複数ある場合は比較して出力)
-ans=10**18
-for i in range(left, right+1):
-    ans = min(ans, func(i))
+        if mi1 == left or mi2 == right or mi1 >= mi2:
+            break
 
-print(ans)
+        if func(mi1) > func(mi2):
+            left = mi1
+        else:
+            right = mi2
+
+    return func((left + right) / 2)
+
+
+# 整数三分探索　
+def ternary_search_int(func, left, right):
+    while right - left > 2:
+        mi1 = (2 * left + right) // 3
+        mi2 = (left + 2 * right) // 3
+
+        if func(mi1) > func(mi2):
+            left = mi1
+        else:
+            right = mi2
+
+    return min(func(i) for i in range(left, right + 1))

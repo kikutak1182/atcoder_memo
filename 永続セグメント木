@@ -69,6 +69,9 @@ class PersistentSegmentTree:
         return self.roots[self.root_idx - 1]
 
     def prod(self, root, l, r):
+        assert 0 <= l <= r <= self.size
+        if l == r:
+            return self.e()
         res = self.e()
         stack = [(root, 0, self.size)]
         while stack:
