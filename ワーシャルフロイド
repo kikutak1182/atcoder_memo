@@ -1,0 +1,8 @@
+# cost[i][j]: 頂点v_iから頂点v_jへ到達するための辺コストの和
+# 頂点v_iから頂点v_jへの辺がない場合はINFを設定
+
+for k in range(N):
+    for i in range(N):
+        for j in range(N):
+            if G[i][k]!=inf and G[k][j]!=inf:
+                G[i][j] = min(G[i][j], G[i][k] + G[k][j])

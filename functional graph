@@ -12,4 +12,6 @@ while deq:
     if deg[X[v]] == 0:
         deq.append(X[v])
 
-# 入次数０の頂点を削除していくことでfunctional graphのサイクル部分だけを抜き出せる（visit=-1の頂点）
+# 入次数０の頂点を削除していくことでfunctional graphのサイクル部分だけを抜き出せる
+# visit[i]=-1　の頂点がサイクル部分
+
