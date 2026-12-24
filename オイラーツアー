@@ -1,11 +1,23 @@
-in := array of length N
-out := array of length N
-tour := empty list
+def euler_tour(G, root=0):
+    # G は 0 始まりの木の隣接リスト
+    # 頂点 v の部分木に対応する区間は tour[tin[v]:tout[v] + 1]
+    # tin, tout, tour = euler_tour(G)
+    N = len(G)
+    tin = [-1] * N   # 頂点 v に入るときの tour の添字
+    tout = [-1] * N  # 頂点 v を出るときの tour の添字
+    tour = []
+    stack = [root]
+    while stack:
+        v = stack.pop()
+        if tin[v] == -1:
+            tin[v] = len(tour)
+            stack.append(v)  # 子をすべて訪れた後にもう一度取り出す
+            for w in reversed(G[v]):
+                if tin[w] == -1:
+                    stack.append(w)
+        else:tout[v] = len(tour)
+        tour.append(v)
+    return tin, tout, tour
 
-procedure dfs(v):
-    in[v] := length(tour)
-    append v to tour
-    for each child w of v:
-        dfs(w)
-    out[v] := length(tour)
-    append v to tour
+
+

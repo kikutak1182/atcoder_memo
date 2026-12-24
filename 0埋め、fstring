@@ -1,0 +1,21 @@
+# ゼロ埋め
+# Pを左側を0埋め、最小6桁、10進整数として扱う（06d）
+x = 123
+print(f"{x:06d}")  # 000123
+print(f"{x:09d}{x:06d}")  # 000000123000123
+
+
+# 小数点以下の桁数指定
+# .10f ... 精度,小数点以下の桁数,fixed-point
+x = 1 / 3
+print(f"{x:.10f}")  # 0.3333333333
+print(f"{x:.3f}")   # 0.333
+print(f"{x:.2f}")   # 0.33
+
+
+# 進数変換
+x = 26
+print(f"{x:b}")  # 11010  (2進数)　binary
+print(f"{x:o}")  # 32     (8進数) octal
+print(f"{x:x}")  # 1a     (16進数) decimal
+print(f"{x:X}")  # 1A     (16進数・大文字) hexadecimal

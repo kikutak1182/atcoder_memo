@@ -67,15 +67,11 @@ def isPrime(n: int):
 print(isPrime(7))
 # True
 
-# 約数列挙 O(√N)
+# 約数列挙
 def getDivisors(n: int):
-    # validation check
-    """
-    if not isinstance(n, int):
-        raise("[ERROR] parameter must be integer")
-    if n < 0:
-        raise("[ERROR] parameter must be not less than 0 (n >= 0)")
-    """
+    # 正の整数 n の正の約数を昇順で返す（n <= 0 は対象外）
+    # 時間 O(√n)、空間 O(d)（d は約数の個数）
+    # getDivisors(16) -> [1, 2, 4, 8, 16]（平方数でも √n は1回だけ）
     lowerDivisors, upperDivisors = [], []
     i = 1
     while i * i <= n:
