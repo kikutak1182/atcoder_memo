@@ -19,3 +19,9 @@ print(f"{x:b}")  # 11010  (2進数)　binary
 print(f"{x:o}")  # 32     (8進数) octal
 print(f"{x:x}")  # 1a     (16進数) decimal
 print(f"{x:X}")  # 1A     (16進数・大文字) hexadecimal
+
+# 逆変換
+int("1011", 2)  # 11
+int("123", 4)   # 27
+int("17", 8)    # 15
+int("FF", 16)   # 255

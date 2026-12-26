@@ -47,6 +47,7 @@ class SegTree:
 
     def max_right(self, l, f):
         # fを満たす[l,r)のうち最大のrを返す（lから目一杯広げる）区間がないときはl
+        # f...lambda x: x<=K で、和がK以下など
         assert 0 <= l <= self.n
         assert f(self.ide) #f(空区間)は条件を満たす必要がある
         if l == self.n:
@@ -71,6 +72,7 @@ class SegTree:
 
     def min_left(self, r, f):
         # fを満たす[l,r)のうち最小のlを返す（rから目一杯広げる）区間がない時はr
+        # f...lambda x: x<=K で、和がK以下など
         assert 0 <= r <= self.n
         assert f(self.ide) #f(空区間)は条件を満たす必要がある
         if r == 0:

@@ -1,0 +1,54 @@
+# 属性（色、頂点番号など）が異なる上位2件を (値, 属性) で持つ。
+# 各属性の最大値だけを残す。1属性を除外しても1位か2位が答えになる。
+# 同点なら先に追加した方を優先。候補がないときは None。
+# N 件からの構築は O(N)、add / best_except / merge は O(1)。
+class Top2:
+    __slots__ = ("first", "second")
+
+    def __init__(self, items=()):
+        self.first = self.second = None
+        for value, attr in items:
+            self.add(value, attr)
+
+    def add(self, value, attr):
+        a, b = self.first, self.second
+        if a is None:
+            self.first = (value, attr)
+        elif value > a[0]:
+            if attr != a[1]:
+                self.second = a
+            self.first = (value, attr)
+        elif attr != a[1] and (b is None or value > b[0]):
+            self.second = (value, attr)
+
+    def best_except(self, attr):
+        # 属性 attr を除いた最大の (値, 属性)
+        if self.first is not None and self.first[1] == attr:
+            return self.second
+        return self.first
+
+    def merge(self, other):
+        # 元の2つは変更しない。セグ木の演算にも使える
+        res = Top2()
+        res.first, res.second = self.first, self.second
+        if other.first is not None:
+            res.add(*other.first)
+        if other.second is not None:
+            res.add(*other.second)
+        return res
+
+
+# top = Top2()
+# top.add(8, "赤")
+# top.add(5, "青")
+# top.add(10, "赤")
+# print(top.first, top.second)  # (10, '赤') (5, '青')
+# print(top.best_except("赤"))  # (5, '青')
+# print(top.best_except("緑"))  # (10, '赤')
+# 最小値が欲しい場合は top.add(-value, attr) として、取り出した値の符号を戻す。
+
+# セグ木で区間 [l, r) のうち色 c 以外の最大値を求める（A が値、C が色）
+# seg = SegTree([Top2([(a, c)]) for a, c in zip(A, C)], Top2.merge, Top2())
+# seg[i] = Top2([(a, c)])  # 位置 i を (a, c) に変更
+# p = seg.query(l, r).best_except(c)
+# print(p[0] if p is not None else -1)

@@ -1,0 +1,121 @@
+# 2次元 Fenwick Tree（1点加算・矩形和）。下の2つから片方をコピペする。
+# 更新する座標を先読みできるなら BIT2D、できないなら SparseBIT2D。
+# どちらも初期値は全て 0。query(sx, sy, gx, gy) は [sx, gx) × [sy, gy) の和。
+# 整数座標で右端・上端も含めるなら query(sx, sy, gx + 1, gy + 1)。
+
+
+# ① 座標圧縮版。add する点だけを登録する。負の座標、重複も OK。
+# 登録点数 N に対して構築・メモリ O(N log N)、加算・矩形和 O(log² N)。
+from bisect import bisect_left
+
+
+class BIT2D:
+    def __init__(self, points):
+        # y の昇順に配ると、各ノードの y もソート済みになる
+        points = sorted(points, key=lambda p: p[1])
+        self.xs = sorted({x for x, y in points})
+        self.n = len(self.xs)
+        rank = {x: i for i, x in enumerate(self.xs, 1)}
+        self.pos = {}
+        self.ys = [[] for _ in range(self.n + 1)]
+        for x, y in points:
+            i = rank[x]
+            self.pos[x, y] = i
+            while i <= self.n:
+                ys = self.ys[i]
+                if not ys or ys[-1] != y:
+                    ys.append(y)
+                i += i & -i
+        self.data = [[0] * (len(ys) + 1) for ys in self.ys]
+
+    def add(self, x, y, v):
+        i = self.pos[x, y]  # 未登録の点は KeyError
+        while i <= self.n:
+            row = self.data[i]
+            j = bisect_left(self.ys[i], y) + 1
+            while j < len(row):
+                row[j] += v
+                j += j & -j
+            i += i & -i
+
+    def sum(self, x, y):
+        # x 未満かつ y 未満の点の和。境界は未登録でも OK
+        res = 0
+        i = bisect_left(self.xs, x)
+        while i:
+            row = self.data[i]
+            j = bisect_left(self.ys[i], y)
+            while j:
+                res += row[j]
+                j -= j & -j
+            i -= i & -i
+        return res
+
+    def query(self, sx, sy, gx, gy):
+        if sx >= gx or sy >= gy:
+            return 0
+        return self.sum(gx, gy) - self.sum(sx, gy) - self.sum(gx, sy) + self.sum(sx, sy)
+
+
+# 初期点 N 個 (x, y, v)、クエリ Q 個（0 x y v で加算、1 l d r u で矩形和）
+# N, Q = mi()
+# init = [li() for _ in range(N)]
+# queries = [li() for _ in range(Q)]
+# points = [(x, y) for x, y, v in init]
+# points.extend((q[1], q[2]) for q in queries if q[0] == 0)
+# bit = BIT2D(points)
+# for x, y, v in init:
+#     bit.add(x, y, v)
+# for q in queries:
+#     if q[0] == 0:
+#         bit.add(*q[1:])
+#     else:
+#         print(bit.query(*q[1:]))
+
+
+# ② 辞書版。0 <= x < W, 0 <= y < H。更新で触れた場所だけ作る。
+# 加算・矩形和は平均 O(log W log H)。更新点が多いとメモリを使うので①推奨。
+class SparseBIT2D:
+    def __init__(self, W, H):
+        self.W = W
+        self.H = H
+        self.data = {}
+
+    def add(self, x, y, v):
+        if not (0 <= x < self.W and 0 <= y < self.H):
+            raise IndexError((x, y))
+        i = x + 1
+        while i <= self.W:
+            row = self.data.setdefault(i, {})
+            j = y + 1
+            while j <= self.H:
+                row[j] = row.get(j, 0) + v
+                j += j & -j
+            i += i & -i
+
+    def sum(self, x, y):
+        # [0, x) × [0, y) の和。参照だけでは辞書に追加しない
+        res = 0
+        i = min(x, self.W)
+        y = min(y, self.H)
+        while i > 0:
+            row = self.data.get(i)
+            if row:
+                j = y
+                while j > 0:
+                    res += row.get(j, 0)
+                    j -= j & -j
+            i -= i & -i
+        return res
+
+    def query(self, sx, sy, gx, gy):
+        if sx >= gx or sy >= gy:
+            return 0
+        return self.sum(gx, gy) - self.sum(sx, gy) - self.sum(gx, sy) + self.sum(sx, sy)
+
+
+# bit = SparseBIT2D(10**9, 10**9)
+# bit.add(2, 3, 5)
+# bit.add(2, 3, -1)
+# bit.add(4, 5, 7)
+# print(bit.query(2, 3, 4, 6))  # 4（x = 4 は含まない）
