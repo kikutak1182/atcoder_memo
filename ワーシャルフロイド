@@ -1,8 +1,19 @@
-# cost[i][j]: 頂点v_iから頂点v_jへ到達するための辺コストの和
-# 頂点v_iから頂点v_jへの辺がない場合はINFを設定
+# G[i][j] を i から j への最短距離に更新する。負辺も可（負閉路なし）。
+# 初期値は G[i][i] = 0、辺がなければ inf、平行辺は最小コスト。
+def warshall_floyd(G, N, inf):
+    vertices = range(N)
+    for k in vertices:
+        mid = G[k]
+        # k から到達可能な頂点だけを調べる。inf が有限値でも負辺と足さない。
+        dest = [j for j in vertices if mid[j] != inf]
+        for i in vertices:
+            row = G[i]
+            if row[k] == inf:
+                continue
+            for j in dest:
+                d = row[k] + mid[j]
+                if d < row[j]:
+                    row[j] = d
 
-for k in range(N):
-    for i in range(N):
-        for j in range(N):
-            if G[i][k]!=inf and G[k][j]!=inf:
-                G[i][j] = min(G[i][j], G[i][k] + G[k][j])
+
+warshall_floyd(G, N, inf)

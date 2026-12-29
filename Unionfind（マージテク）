@@ -1,34 +1,54 @@
 class UnionFindMerge:
-    def __init__(self, n):
+    # init は初期配列または init(i)。省略時は各頂点を [i] で持つ。
+    # merge(big, small) は結合後の値を返す。big を直接更新するなら return は不要。
+    def __init__(self, n, init=None, merge=None):
         self.n = n
         self.parent = [-1] * n
-        self.members = [[i] for i in range(n)]
+        self.merge = merge
+        if init is None:
+            self.data = [[i] for i in range(n)]
+        elif callable(init):
+            self.data = [init(i) for i in range(n)]
+        else:
+            self.data = list(init)
+            assert len(self.data) == n
+        self.members = self.data  # 従来の頂点リスト用
 
     def find(self, x):
-        while self.parent[x] >= 0:
-            if self.parent[self.parent[x]] >= 0:
-                self.parent[x] = self.parent[self.parent[x]]
-            x = self.parent[x]
+        p = self.parent
+        while p[x] >= 0:
+            y = p[x]
+            if p[y] < 0:
+                return y
+            p[x] = p[y]
+            x = p[x]
         return x
 
-    def unite(self, x, y):
+    def unite(self, x, y, before_merge=None):
+        # 結合後の根を返す。同じ成分ならどちらの関数も呼ばない。
         x = self.find(x)
         y = self.find(y)
         if x == y:
             return x
 
-        if -self.parent[x] < -self.parent[y]:
+        # 頂点数の多い方を x にする。同数なら先頭の引数側が残る。
+        p = self.parent
+        if p[x] > p[y]:
             x, y = y, x
+        if before_merge is not None:
+            before_merge(x, y)  # 結合前の根の番号を渡す
 
-        self.parent[x] += self.parent[y]
-        self.parent[y] = x
-
-        if len(self.members[x]) < len(self.members[y]):
-            self.members[x], self.members[y] = self.members[y], self.members[x]
-
-        self.members[x].extend(self.members[y])
-        self.members[y].clear()
-
+        data = self.data
+        if self.merge is None:  # 標準の頂点リスト
+            data[x].extend(data[y])
+            data[y].clear()
+        else:
+            merged = self.merge(data[x], data[y])
+            if merged is not None:
+                data[x] = merged
+            data[y] = None
+        p[x] += p[y]
+        p[y] = x
         return x
 
     def same(self, x, y):
@@ -37,5 +57,43 @@ class UnionFindMerge:
     def size(self, x):
         return -self.parent[self.find(x)]
 
-    def get_members(self, x):
-        return self.members[self.find(x)]
+    def get(self, x):
+        return self.data[self.find(x)]
+
+    __getitem__ = get  # uf[x] で所属する成分のデータを取得
+    get_members = get  # 頂点リストを使う場合の従来の呼び方
+
+# ① 従来通り、成分内の頂点を列挙
+# uf = UnionFindMerge(N)
+# uf.unite(0, 1)
+# print(uf[1])  # [0, 1]。uf.get_members(1) でも同じ
+#
+# ② 成分内の最大値・合計。A は長さ N の配列
+# uf = UnionFindMerge(N, A, max)
+# uf = UnionFindMerge(N, A, lambda a, b: a + b)
+#
+# ③ 成分内の色の種類数。頂点ごとに別の set を作る
+# uf = UnionFindMerge(N, lambda i: {C[i]}, set.update)
+# uf.unite(u, v)
+# print(len(uf[u]))
+#
+# ④ 色ごとの個数。小さい成分を走査して大きい方に足す
+# def merge(big, small):
+#     for c, cnt in small.items():
+#         big[c] = big.get(c, 0) + cnt
+#
+# uf = UnionFindMerge(N, lambda i: {C[i]: 1}, merge)
+# uf.unite(u, v)
+# print(uf[u].get(c, 0))  # 頂点 u と同じ成分にいる色 c の頂点数
+#
+# ⑤ 結合前の根や頂点一覧が必要な場合。リストの連結は自動
+# uf = UnionFindMerge(N)
+# leader = list(range(N))
+# def move(big_root, small_root):
+#     for i in uf[small_root]:
+#         leader[i] = big_root
+#
+# uf.unite(u, v, before_merge=move)
+#
+# big / small は成分の頂点数で決まる。各頂点が小さい側に入るのは O(log N) 回。
+# リストは + より extend、集合は | より update を使うと大きい側のコピーを省ける。

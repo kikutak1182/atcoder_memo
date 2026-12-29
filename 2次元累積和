@@ -12,10 +12,14 @@ class CumulativeSum2D:
         self.data[x][y] += z
 
     def build(self):
-        # 2 次元累積和を構築
-        for i in range(1, len(self.data)):
-            for j in range(1, len(self.data[i])):
-                self.data[i][j] += self.data[i][j-1] + self.data[i-1][j] - self.data[i-1][j-1]
+        # 今の行の累積和に、前の行までの累積和を足す
+        data = self.data
+        for i in range(1, len(data)):
+            row, prev = data[i], data[i - 1]
+            s = 0
+            for j in range(1, len(row)):
+                s += row[j]
+                row[j] = prev[j] + s
 
     def query(self, sx, sy, gx, gy):
         """

@@ -10,6 +10,7 @@
 - ダイクストラ
 - セグ木
 - UnionFind
+- Unionfind（マージテク）
 - SortedMultiSet
 - SortedSet
 - SCC

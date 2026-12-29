@@ -1,48 +1,85 @@
 class BIT:
-    def __init__(self, n):
-        self.n = n
-        self.data = [0] * (n + 1)
-        if n == 0:
-            self.n0 = 0
-        else:
-            self.n0 = 1 << (n.bit_length() - 1)
+    # bit = BIT(A) で初期配列から O(N) で構築。すべて 0 なら BIT([0] * N)。
+    def __init__(self, init=None, *, n=None):
+        if n is not None:  # 従来の BIT(n=N) にも対応
+            if init is not None:
+                raise TypeError("init と n は同時に指定できません")
+            init = n
+        self.n = n = init if isinstance(init, int) else len(init)
+        self.n0 = 1 << (n.bit_length() - 1) if n else 0
+        self.data = data = [0] * (n + 1)
+        if isinstance(init, int):
+            return  # BIT(N) なら 0 埋めだけでよい
+
+        # 左から順に各区間の和を確定し、親に一度だけ加算する。
+        for i, x in enumerate(init, 1):
+            data[i] += x
+            j = i + (i & -i)
+            if j <= n:
+                data[j] += data[i]
+
+    @classmethod
+    def from_array(cls, a):
+        return cls(a)
 
     def sum_(self, i):
+        data = self.data
         s = 0
         while i > 0:
-            s += self.data[i]
-            i -= i & -i
+            s += data[i]
+            i &= i - 1
         return s
 
     def sum(self, l, r=-1):
         if r == -1:
             return self.sum_(l)
-        else:
+        if l <= 0:
+            return self.sum_(r)
+        if l > r:
             return self.sum_(r) - self.sum_(l)
+        # [l, r) の和。左右の累積和が同じノードに合流したら打ち切る
+        data = self.data
+        s = 0
+        while r > l:
+            s += data[r]
+            r &= r - 1
+        while l > r:
+            s -= data[l]
+            l &= l - 1
+        return s
 
     def get(self, i):
-        return self.sum(i, i + 1)
+        # data[i+1] が担当する区間から、末尾の1点以外を引く
+        data = self.data
+        s = 0 + data[i + 1]
+        left = (i + 1) & i
+        while i > left:
+            s = s - data[i]
+            i &= i - 1
+        return s
 
     def add(self, i, x):
+        data, n = self.data, self.n
         i += 1
-        while i <= self.n:
-            self.data[i] += x
+        while i <= n:
+            data[i] += x
             i += i & -i
 
-    # [0, r) の累積和が x 以下となる最大の r を返す (0 <= r <= n)
+    # 全要素が非負のとき、[0, r) の累積和が x 以下となる最大の r を返す
     def max_right(self, x):
         if x < 0:
             return 0
+        data, n = self.data, self.n
         i = 0
         k = self.n0
         s = 0
         while k > 0:
-            if i + k <= self.n and s + self.data[i + k] <= x:
-                s += self.data[i + k]
+            if i + k <= n and s + data[i + k] <= x:
+                s += data[i + k]
                 i += k
             k //= 2
         return i
-    
+
     # [l, r) の和が x 以下となる最大の r を返す (l <= r <= n)
     def max_right_from(self, l, x):
         base = self.sum_(l)          # prefix(l) = [0, l) の和

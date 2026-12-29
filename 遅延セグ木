@@ -1,30 +1,24 @@
 from typing import Any, Callable, List, Optional, Union, Iterator
 
+
 class LazySegTree:
     """
-    ACL LazySegTree 互換の Python 実装（atcoder._bit を使わない自前版）
-    - 0-indexed
-    - 区間は半開区間 [l, r)
-    - ジェネリック: 値の型S、作用の型Fは任意（op/mapping/composition次第）
+    ACL 形式の汎用遅延セグ木。0-indexed、半開区間 [l, r)。
+    composition(f, g) は g の後に f を適用する。op は結合的であれば非可換でもよい。
+    点・区間の操作と境界探索は O(log N)、all_prod は O(1)、to_list は O(N)。
     """
-    # -------- utilities --------
+
     @staticmethod
     def _ceil_pow2(n: int) -> int:
-        """最小の k s.t. (1<<k) >= n を返す"""
-        if n <= 1:return 0
-        n -= 1
-        k = 0
-        while n > 0:
-            n >>= 1
-            k += 1
-        return k
+        return (n - 1).bit_length() if n > 1 else 0
+
     def __init__(
         self,
         op: Callable[[Any, Any], Any],             # S × S -> S
-        e: Any,                                    # S（単位元）
+        e: Any,                                    # S の単位元
         mapping: Callable[[Any, Any], Any],        # F × S -> S
         composition: Callable[[Any, Any], Any],    # F × F -> F
-        id_: Any,                                  # F（作用の単位元）
+        id_: Any,                                  # F の単位元
         v: Union[int, List[Any]],                  # 初期配列 or 長さ
     ) -> None:
         self._op = op
@@ -32,193 +26,248 @@ class LazySegTree:
         self._mapping = mapping
         self._composition = composition
         self._id = id_
-        if isinstance(v, int):
-            v = [e] * v
-        self._n = len(v)
-        self._log = self._ceil_pow2(self._n) if self._n else 0
-        self._size = 1 << self._log if self._n else 1
-        self._d = [e] * (2 * self._size)
-        self._lz = [self._id] * self._size
-        for i in range(self._n):self._d[self._size + i] = v[i]
-        for i in range(self._size - 1, 0, -1):self._update(i)
-    def set(self, p: int, x: Any) -> None: # 位置pに値xをセット O(logN)
+        self._n = n = max(v, 0) if isinstance(v, int) else len(v)
+        self._log = self._ceil_pow2(n)
+        self._size = size = 1 << self._log
+        self._d = d = [e] * (2 * size)
+        self._lz = [id_] * size
+        self._pending = False
+        if not isinstance(v, int):
+            d[size:size + n] = v
+            for k in range(size - 1, 0, -1):
+                d[k] = op(d[2 * k], d[2 * k + 1])
+
+    def _push_path(self, p):
+        if not self._pending:
+            return
+        for i in range(self._log, 0, -1):
+            self._push(p >> i)
+
+    def _rebuild(self, p):
+        d, op = self._d, self._op
+        p >>= 1
+        while p:
+            d[p] = op(d[2 * p], d[2 * p + 1])
+            p >>= 1
+
+    def set(self, p: int, x: Any) -> None:
         assert 0 <= p < self._n
         p += self._size
-        for i in range(self._log, 0, -1):self._push(p >> i)
+        self._push_path(p)
         self._d[p] = x
-        for i in range(1, self._log + 1):self._update(p >> i)
-    def get(self, p: int) -> Any: # 位置pの値を取得 O(logN)
+        self._rebuild(p)
+
+    def get(self, p: int) -> Any:
         assert 0 <= p < self._n
         p += self._size
-        for i in range(self._log, 0, -1):self._push(p >> i)
+        self._push_path(p)
         return self._d[p]
-    def prod(self, left: int, right: int) -> Any:# 区間[l,r)の値を取得 O(logN)
+
+    def _push_range(self, left, right):
+        # 端点が 2**i の倍数なら高さ i のノードは区間をまたがない。
+        lo = (left & -left).bit_length() - 1
+        hi = (right & -right).bit_length() - 1
+        # 外側の2点 left-1, right が別のノードに入る最大の高さ。
+        # それより上の共通祖先は左側だけで処理する。
+        split = ((left - 1) ^ right).bit_length() - 1
+        for i in range(self._log, lo, -1):
+            self._push(left >> i)
+        for i in range(split, hi, -1):
+            self._push(right >> i)
+        return lo, hi, split
+
+    def prod(self, left: int, right: int) -> Any:
         assert 0 <= left <= right <= self._n
-        if left == right:return self._e
+        if left == right:
+            return self._e
+        if left == 0 and right == self._n:
+            return self._d[1]
         left += self._size
         right += self._size
-        for i in range(self._log, 0, -1):
-            if ((left >> i) << i) != left:self._push(left >> i)
-            if ((right >> i) << i) != right:self._push((right - 1) >> i)
-        sml = self._e
-        smr = self._e
+        if self._pending:
+            self._push_range(left, right)
+        d, op = self._d, self._op
+        sml = smr = self._e
         while left < right:
             if left & 1:
-                sml = self._op(sml, self._d[left])
+                sml = op(sml, d[left])
                 left += 1
             if right & 1:
                 right -= 1
-                smr = self._op(self._d[right], smr)
+                smr = op(d[right], smr)
             left >>= 1
             right >>= 1
-        return self._op(sml, smr)
-    def all_prod(self) -> Any: # 全区間の合成値を取得 O(1)
+        return op(sml, smr)
+
+    def all_prod(self) -> Any:
         return self._d[1] if self._n else self._e
-    def apply(self, left: int, right: Optional[int] = None, f: Optional[Any] = None) -> None: # 区間[l,r)にxを適用 O(logN) rを指定しないと1点更新になる
+
+    def apply(self, left: int, right: Optional[int] = None, f: Optional[Any] = None) -> None:
+        # apply(p, f=x) で点適用、apply(l, r, x) で区間適用
         assert f is not None
         if right is None:
-            # 点適用
-            p = left
-            assert 0 <= p < self._n
-            p += self._size
-            for i in range(self._log, 0, -1):self._push(p >> i)
+            assert 0 <= left < self._n
+            p = left + self._size
+            self._push_path(p)
             self._d[p] = self._mapping(f, self._d[p])
-            for i in range(1, self._log + 1):self._update(p >> i)
+            self._rebuild(p)
             return
-        # 区間適用
         assert 0 <= left <= right <= self._n
         if left == right:
             return
+
+        self._pending = True
         left += self._size
         right += self._size
-        for i in range(self._log, 0, -1):
-            if ((left >> i) << i) != left:self._push(left >> i)
-            if ((right >> i) << i) != right:self._push((right - 1) >> i)
-        l2, r2 = left, right
-        while left < right:
-            if left & 1:
-                self._all_apply(left, f)
-                left += 1
-            if right & 1:
-                right -= 1
-                self._all_apply(right, f)
-            left >>= 1
-            right >>= 1
-        left, right = l2, r2
-        for i in range(1, self._log + 1):
-            if ((left >> i) << i) != left:self._update(left >> i)
-            if ((right >> i) << i) != right:self._update((right - 1) >> i)
-    def max_right(self, left: int, g: Callable[[Any], bool]) -> int: # 区間[l,n)でg(prod(left, x))がtrueな最大の右端を求める O(logN)
+        lo, hi, split = self._push_range(left, right)
+        l, r = left, right
+        while l < r:
+            if l & 1:
+                self._all_apply(l, f)
+                l += 1
+            if r & 1:
+                r -= 1
+                self._all_apply(r, f)
+            l >>= 1
+            r >>= 1
+
+        # 伝播の逆順で右側、左側、共通祖先を再計算する。
+        d, op = self._d, self._op
+        for i in range(hi + 1, split + 1):
+            k = right >> i
+            d[k] = op(d[2 * k], d[2 * k + 1])
+        for i in range(lo + 1, self._log + 1):
+            k = left >> i
+            d[k] = op(d[2 * k], d[2 * k + 1])
+
+    def max_right(self, left: int, g: Callable[[Any], bool]) -> int:
+        # g(prod(left, r)) を満たす最大の r
         assert 0 <= left <= self._n
         assert g(self._e)
-        if left == self._n:return self._n
+        if left == self._n:
+            return self._n
         left += self._size
-        for i in range(self._log, 0, -1):self._push(left >> i)
+        self._push_path(left)
+        d, op = self._d, self._op
         sm = self._e
-        first = True
-        while first or (left & -left) != left:
-            first = False
-            while left % 2 == 0:left >>= 1
-            if not g(self._op(sm, self._d[left])):
+        while True:
+            while not left & 1:
+                left >>= 1
+            v = op(sm, d[left])
+            if not g(v):
                 while left < self._size:
                     self._push(left)
                     left *= 2
-                    if g(self._op(sm, self._d[left])):
-                        sm = self._op(sm, self._d[left])
+                    v = op(sm, d[left])
+                    if g(v):
+                        sm = v
                         left += 1
                 return left - self._size
-            sm = self._op(sm, self._d[left])
+            sm = v
             left += 1
-        return self._n
-    def min_left(self, right: int, g: Callable[[Any], bool]) -> int: # 区間(0,r]でg(prod(left, x))がtrueな最小の左端を求める O(logN)
+            if left & -left == left:
+                return self._n
+
+    def min_left(self, right: int, g: Callable[[Any], bool]) -> int:
+        # g(prod(l, right)) を満たす最小の l
         assert 0 <= right <= self._n
         assert g(self._e)
-        if right == 0:return 0
+        if right == 0:
+            return 0
         right += self._size
-        for i in range(self._log, 0, -1):self._push((right - 1) >> i)
+        self._push_path(right - 1)
+        d, op = self._d, self._op
         sm = self._e
-        first = True
-        while first or (right & -right) != right:
-            first = False
+        while True:
             right -= 1
-            while right > 1 and (right % 2):right >>= 1
-            if not g(self._op(self._d[right], sm)):
+            while right > 1 and right & 1:
+                right >>= 1
+            v = op(d[right], sm)
+            if not g(v):
                 while right < self._size:
                     self._push(right)
                     right = 2 * right + 1
-                    if g(self._op(self._d[right], sm)):
-                        sm = self._op(self._d[right], sm)
+                    v = op(d[right], sm)
+                    if g(v):
+                        sm = v
                         right -= 1
                 return right + 1 - self._size
-            sm = self._op(self._d[right], sm)
-        return 0
-    # -------- internals --------
-    def _update(self, k: int) -> None:
-        self._d[k] = self._op(self._d[2 * k], self._d[2 * k + 1])
+            sm = v
+            if right & -right == right:
+                return 0
+
     def _all_apply(self, k: int, f: Any) -> None:
         self._d[k] = self._mapping(f, self._d[k])
         if k < self._size:
             self._lz[k] = self._composition(f, self._lz[k])
+
     def _push(self, k: int) -> None:
-        self._all_apply(2 * k, self._lz[k])
-        self._all_apply(2 * k + 1, self._lz[k])
+        f = self._lz[k]
+        # 空のタグは初期化・クリア時と同じオブジェクト。作用に == を要求しない。
+        if f is self._id:
+            return
+        self._all_apply(2 * k, f)
+        self._all_apply(2 * k + 1, f)
         self._lz[k] = self._id
-        
-    # helper
+
+    def _push_all(self):
+        if self._pending:
+            for k in range(1, self._size):
+                self._push(k)
+            self._pending = False
+
+    def to_list(self):
+        # 親から順に伝播して全要素を O(N) で取得
+        self._push_all()
+        return self._d[self._size:self._size + self._n]
+
     def __len__(self) -> int:
         return self._n
+
     def __getitem__(self, i: int) -> Any:
-        # seg[i] で要素取得
         return self.get(i)
+
     def __setitem__(self, key: int, val: Any) -> None:
-        # seg[i] = x で要素更新
         self.set(key, val)
+
     def __iter__(self) -> Iterator[Any]:
-        # for x in seg で反復（各要素を遅延を解決して返す）
+        self._push_all()
         for i in range(self._n):
-            yield self.get(i)
+            # 反復中に区間更新された場合も最新の値を返す。
+            yield self.get(i) if self._pending else self._d[self._size + i]
+
     def __str__(self) -> str:
-        # print(seg) で配列っぽく表示
-        return str(list(self))
+        return str(self.to_list())
 
 
-
-
-
+# 以下は使う例を1つだけコピペする。A は初期配列。
 #1区間加算・区間最小値取得
-def op(ele1, ele2):
-    return min(ele1, ele2)
-def mapping(func, ele):
-    return func + ele
-def composition(func_upper, func_lower):
-    return func_upper + func_lower
+from operator import add
+op = min
+mapping = composition = add
 e = inf
 id_ = 0
-# TODO (初期リストlst)
-seg=LazySegTree(op,e,mapping,composition,id_,A)
+seg = LazySegTree(op, e, mapping, composition, id_, A)
 
 #2区間加算・区間最大値取得
-def op(ele1, ele2):
-    return max(ele1, ele2)
-def mapping(func, ele):
-    return func + ele
-def composition(func_upper, func_lower):
-    return func_upper + func_lower
+from operator import add
+op = max
+mapping = composition = add
 e = -inf
 id_ = 0
-# TODO (初期リストlst)
-seg=LazySegTree(op,e,mapping,composition,id_,A)
+seg = LazySegTree(op, e, mapping, composition, id_, A)
 
 #3区間加算・区間和取得
 # 値 S = (sum, len), 作用 F = add_value
+from operator import add
+
 def op(a, b):
     return (a[0] + b[0], a[1] + b[1])
 def mapping(f, a):
     # 区間に +f： 和は f * len 増える、長さは不変
     return (a[0] + f * a[1], a[1])
-def composition(f_new, f_old):
-    # 既にかかっている遅延f_oldに、新しい遅延f_newを重ねる（x ↦ f_new(f_old(x))）
-    return f_new + f_old
+
+composition = add
 e = (0, 0)
 id_ = 0
 # 初期化（A が元配列）
@@ -227,8 +276,7 @@ seg = LazySegTree(op, e, mapping, composition, id_, V)
 
 #4区間変更・区間最小値取得
 ID = inf
-def op(ele1, ele2):
-    return min(ele1, ele2)
+op = min
 def mapping(func, ele):
     if func == ID:
         return ele
@@ -241,13 +289,11 @@ def composition(func_upper, func_lower):
         return func_upper
 e = inf
 id_ = ID
-# TODO (初期リストlst)
-seg=LazySegTree(op,e,mapping,composition,id_,A)
+seg = LazySegTree(op, e, mapping, composition, id_, A)
 
 #5区間変更・区間最大値取得
 ID = inf
-def op(ele1, ele2):
-    return max(ele1, ele2)
+op = max
 def mapping(func, ele):
     if func == ID:
         return ele
@@ -260,8 +306,7 @@ def composition(func_upper, func_lower):
         return func_upper
 e = -inf
 id_ = ID
-# TODO (初期リストlst)
-seg=LazySegTree(op,e,mapping,composition,id_,A)
+seg = LazySegTree(op, e, mapping, composition, id_, A)
 
 #6区間変更・区間和取得
 # 値 S = (sum, len), 作用 F = assign_value or None
@@ -285,11 +330,11 @@ seg = LazySegTree(op, e, mapping, composition, id_, V)
 
 """
 詳細な説明
-S #要素の型 
+S #要素の型
 F #操作の型
 S op(S a, S b) #区間取得
 S mapping(F f, S x) #操作fをxに作用させる
-F composition(F f, F g) #操作(lazy)に対して新しい操作を追加する f+g
+F composition(F f, F g) #古い操作 g の後に新しい操作 f を適用する
 S e() #opの単位元
 F id() #mappingの恒等写像、mapping(id, a) = a
 

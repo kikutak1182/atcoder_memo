@@ -30,9 +30,10 @@ class BIT2D:
 
     def add(self, x, y, v):
         i = self.pos[x, y]  # 未登録の点は KeyError
-        while i <= self.n:
-            row = self.data[i]
-            j = bisect_left(self.ys[i], y) + 1
+        data, ys, n = self.data, self.ys, self.n
+        while i <= n:
+            row = data[i]
+            j = bisect_left(ys[i], y) + 1
             while j < len(row):
                 row[j] += v
                 j += j & -j
@@ -40,21 +41,46 @@ class BIT2D:
 
     def sum(self, x, y):
         # x 未満かつ y 未満の点の和。境界は未登録でも OK
+        data, ys = self.data, self.ys
         res = 0
         i = bisect_left(self.xs, x)
         while i:
-            row = self.data[i]
-            j = bisect_left(self.ys[i], y)
+            row = data[i]
+            j = bisect_left(ys[i], y)
             while j:
                 res += row[j]
-                j -= j & -j
-            i -= i & -i
+                j &= j - 1
+            i &= i - 1
         return res
 
     def query(self, sx, sy, gx, gy):
         if sx >= gx or sy >= gy:
             return 0
-        return self.sum(gx, gy) - self.sum(sx, gy) - self.sum(gx, sy) + self.sum(sx, sy)
+        # x, y ともに両端から累積和をたどり、共通部分の計算を省く
+        data, ys = self.data, self.ys
+        l = bisect_left(self.xs, sx)
+        r = bisect_left(self.xs, gx)
+        res = 0
+        while l != r:
+            add = l < r
+            if add:
+                i = r
+                r &= r - 1
+            else:
+                i = l
+                l &= l - 1
+            row, coords = data[i], ys[i]
+            a = bisect_left(coords, sy)
+            b = bisect_left(coords, gy)
+            s = 0
+            while b > a:
+                s += row[b]
+                b &= b - 1
+            while a > b:
+                s -= row[a]
+                a &= a - 1
+            res = res + s if add else res - s
+        return res
 
 
 # 初期点 N 個 (x, y, v)、クエリ Q 個（0 x y v で加算、1 l d r u で矩形和）
@@ -84,11 +110,14 @@ class SparseBIT2D:
     def add(self, x, y, v):
         if not (0 <= x < self.W and 0 <= y < self.H):
             raise IndexError((x, y))
+        data, W, H = self.data, self.W, self.H
         i = x + 1
-        while i <= self.W:
-            row = self.data.setdefault(i, {})
+        while i <= W:
+            row = data.get(i)
+            if row is None:
+                row = data[i] = {}
             j = y + 1
-            while j <= self.H:
+            while j <= H:
                 row[j] = row.get(j, 0) + v
                 j += j & -j
             i += i & -i
@@ -104,14 +133,39 @@ class SparseBIT2D:
                 j = y
                 while j > 0:
                     res += row.get(j, 0)
-                    j -= j & -j
-            i -= i & -i
+                    j &= j - 1
+            i &= i - 1
         return res
 
     def query(self, sx, sy, gx, gy):
-        if sx >= gx or sy >= gy:
+        # 範囲を盤面内に絞り、x, y それぞれの累積和の共通部分を省く
+        l, r = max(sx, 0), min(gx, self.W)
+        sy, gy = max(sy, 0), min(gy, self.H)
+        if l >= r or sy >= gy:
             return 0
-        return self.sum(gx, gy) - self.sum(sx, gy) - self.sum(gx, sy) + self.sum(sx, sy)
+        data = self.data
+        res = 0
+        while l != r:
+            add = l < r
+            if add:
+                i = r
+                r &= r - 1
+            else:
+                i = l
+                l &= l - 1
+            row = data.get(i)
+            if row is None:
+                continue
+            a, b = sy, gy
+            s = 0
+            while b > a:
+                s += row.get(b, 0)
+                b &= b - 1
+            while a > b:
+                s -= row.get(a, 0)
+                a &= a - 1
+            res = res + s if add else res - s
+        return res
 
 
 # bit = SparseBIT2D(10**9, 10**9)

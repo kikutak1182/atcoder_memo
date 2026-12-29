@@ -3,47 +3,60 @@ class SegTree:
         self.n = len(init)
         self.func = func
         self.ide = ide
-        self.size = 1 << (self.n - 1).bit_length()
-        self.tree = [self.ide for _ in range(2 * self.size)]
-        for i in range(self.n):
-            self.tree[self.size + i] = init[i]
-        for i in range(self.size - 1, 0, -1):
-            self.tree[i] = self.func(self.tree[2 * i], self.tree[2 * i | 1])
+        self.size = size = 1 << (self.n - 1).bit_length()
+        self.tree = tree = [ide] * (2 * size)
+        if isinstance(init, (list, tuple)):
+            tree[size:size + self.n] = init
+        else:
+            for i in range(self.n):
+                tree[size + i] = init[i]
+        for i in range(size - 1, 0, -1):
+            tree[i] = func(tree[2 * i], tree[2 * i + 1])
 
     def update(self, k, x):
         k += self.size
+        old = self.tree[k]
         self.tree[k] = x
-        k >>= 1
-        while k:
-            self.tree[k] = self.func(self.tree[2 * k], self.tree[2 * k | 1])
-            k >>= 1
+        self._pull(k, old)
 
     def add(self, k, x):
         k += self.size
+        old = self.tree[k]
         self.tree[k] += x
+        self._pull(k, old)
+
+    def _pull(self, k, old):
+        tree, func = self.tree, self.func
+        # min/max で親が同じ要素を選んだら、以降の祖先も変わらない。
+        # 葉自体が書き換わった可能性があるときは最後まで更新する。
+        can_stop = old is not tree[k] and (func is min or func is max)
         k >>= 1
         while k:
-            self.tree[k] = self.func(self.tree[2 * k], self.tree[2 * k | 1])
+            value = func(tree[2 * k], tree[2 * k + 1])
+            if can_stop and value is tree[k]:
+                break
+            tree[k] = value
             k >>= 1
 
     def get(self, i):
         return self.tree[i + self.size]
 
     def query(self, l, r):
+        tree, func = self.tree, self.func
         l += self.size
         r += self.size
         l_res = self.ide
         r_res = self.ide
         while l < r:
             if l & 1:
-                l_res = self.func(l_res, self.tree[l])
+                l_res = func(l_res, tree[l])
                 l += 1
             if r & 1:
                 r -= 1
-                r_res = self.func(self.tree[r], r_res)
+                r_res = func(tree[r], r_res)
             l >>= 1
             r >>= 1
-        return self.func(l_res, r_res)
+        return func(l_res, r_res)
 
     def max_right(self, l, f):
         # fを満たす[l,r)のうち最大のrを返す（lから目一杯広げる）区間がないときはl
@@ -52,19 +65,21 @@ class SegTree:
         assert f(self.ide) #f(空区間)は条件を満たす必要がある
         if l == self.n:
             return self.n
+        tree, func = self.tree, self.func
         l += self.size
         res = self.ide
         while True:
-            while l & 1 == 0:
-                l >>= 1
-            if not f(self.func(res, self.tree[l])):
+            l //= l & -l  # 偶数の間、親に上がる処理をまとめる
+            value = func(res, tree[l])
+            if not f(value):
                 while l < self.size:
                     l *= 2
-                    if f(self.func(res, self.tree[l])):
-                        res = self.func(res, self.tree[l])
+                    value = func(res, tree[l])
+                    if f(value):
+                        res = value
                         l += 1
                 return l - self.size
-            res = self.func(res, self.tree[l])
+            res = value
             l += 1
             if l & -l == l:
                 break
@@ -77,20 +92,23 @@ class SegTree:
         assert f(self.ide) #f(空区間)は条件を満たす必要がある
         if r == 0:
             return 0
+        tree, func = self.tree, self.func
         r += self.size
         res = self.ide
         while True:
             r -= 1
             while r > 1 and r & 1:
                 r >>= 1
-            if not f(self.func(self.tree[r], res)):
+            value = func(tree[r], res)
+            if not f(value):
                 while r < self.size:
                     r = 2 * r + 1
-                    if f(self.func(self.tree[r], res)):
-                        res = self.func(self.tree[r], res)
+                    value = func(tree[r], res)
+                    if f(value):
+                        res = value
                         r -= 1
                 return r + 1 - self.size
-            res = self.func(self.tree[r], res)
+            res = value
             if r & -r == r:
                 break
         return 0

@@ -5,14 +5,15 @@ class UnionFind:
         self.group_ = n
 
     def find(self, x):
-        if self.par[x] < 0:
-            return x
-        lst = []
-        while self.par[x] >= 0:
-            lst.append(x)
-            x = self.par[x]
-        for y in lst:
-            self.par[y] = x
+        # 経路半減：祖父がいれば、親を祖父に付け替えて2段上がる
+        par = self.par
+        while par[x] >= 0:
+            y = par[x]
+            grandparent = par[y]
+            if grandparent < 0:
+                return y
+            par[x] = grandparent
+            x = grandparent
         return x
 
     def unite(self, x, y):
