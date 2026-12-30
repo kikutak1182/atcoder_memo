@@ -1,16 +1,24 @@
+# uf = UnionFindMerge(N)                      # 成分ごとに頂点一覧を持つ
+# uf = UnionFindMerge(N, initial_data, merge) # 成分ごとにinitial_dataをもち、merge(big, small)でマージする
+#
+# uf.unite(x, y)     2成分を結合して根の番号を返す。同じ成分なら何もしない。
+# uf.find(x)         x が属する成分の根の番号
+# uf.same(x, y)      同じ成分なら True
+# uf.size(x)         成分の頂点数
+# uf[x] / uf.get(x)  成分のデータ。uf.data[uf.find(x)] と同じ
+# uf.get_members(x)  uf.get(x) の別名。標準の使い方では頂点一覧を返す。
+
 class UnionFindMerge:
-    # init は初期配列または init(i)。省略時は各頂点を [i] で持つ。
-    # merge(big, small) は結合後の値を返す。big を直接更新するなら return は不要。
-    def __init__(self, n, init=None, merge=None):
+    def __init__(self, n, initial_data=None, merge=None):
         self.n = n
         self.parent = [-1] * n
         self.merge = merge
-        if init is None:
+        if initial_data is None:
             self.data = [[i] for i in range(n)]
-        elif callable(init):
-            self.data = [init(i) for i in range(n)]
+        elif callable(initial_data):
+            self.data = [initial_data(i) for i in range(n)]
         else:
-            self.data = list(init)
+            self.data = list(initial_data)
             assert len(self.data) == n
         self.members = self.data  # 従来の頂点リスト用
 
@@ -62,38 +70,3 @@ class UnionFindMerge:
 
     __getitem__ = get  # uf[x] で所属する成分のデータを取得
     get_members = get  # 頂点リストを使う場合の従来の呼び方
-
-# ① 従来通り、成分内の頂点を列挙
-# uf = UnionFindMerge(N)
-# uf.unite(0, 1)
-# print(uf[1])  # [0, 1]。uf.get_members(1) でも同じ
-#
-# ② 成分内の最大値・合計。A は長さ N の配列
-# uf = UnionFindMerge(N, A, max)
-# uf = UnionFindMerge(N, A, lambda a, b: a + b)
-#
-# ③ 成分内の色の種類数。頂点ごとに別の set を作る
-# uf = UnionFindMerge(N, lambda i: {C[i]}, set.update)
-# uf.unite(u, v)
-# print(len(uf[u]))
-#
-# ④ 色ごとの個数。小さい成分を走査して大きい方に足す
-# def merge(big, small):
-#     for c, cnt in small.items():
-#         big[c] = big.get(c, 0) + cnt
-#
-# uf = UnionFindMerge(N, lambda i: {C[i]: 1}, merge)
-# uf.unite(u, v)
-# print(uf[u].get(c, 0))  # 頂点 u と同じ成分にいる色 c の頂点数
-#
-# ⑤ 結合前の根や頂点一覧が必要な場合。リストの連結は自動
-# uf = UnionFindMerge(N)
-# leader = list(range(N))
-# def move(big_root, small_root):
-#     for i in uf[small_root]:
-#         leader[i] = big_root
-#
-# uf.unite(u, v, before_merge=move)
-#
-# big / small は成分の頂点数で決まる。各頂点が小さい側に入るのは O(log N) 回。
-# リストは + より extend、集合は | より update を使うと大きい側のコピーを省ける。

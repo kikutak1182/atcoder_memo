@@ -3,29 +3,24 @@
 各ステップで自分より小さい要素が右側にいくつあるのかをBITで求めて、転倒数をカウントできる
 """
 def inversion_count(A):
-    # 座標圧縮（1-indexed）
     rank = {x: i for i, x in enumerate(sorted(set(A)), 1)}
     N = len(rank)
     bit = [0] * (N + 1)
-
     def update(i, x):
         while i <= N:
             bit[i] += x
             i += i & -i
-
     def total(i):
         res = 0
         while i > 0:
             res += bit[i]
             i -= i & -i
         return res
-
     count = 0
     for a in reversed(A):
         i = rank[a]
         count += total(i - 1)
         update(i, 1)
-
     return count
 
 
